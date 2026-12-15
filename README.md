@@ -25,7 +25,7 @@ Procedural sound effects studio — every sound is synthesized live in your brow
 
 ## Tech
 
-Single `index.html`, vanilla JS + Web Audio API, zero dependencies. OfflineAudioContext for WAV rendering. Dela Gothic One display type, OpenX house style.
+Single `index.html`, vanilla JS + Web Audio API, zero dependencies. OfflineAudioContext for WAV rendering. Dela Gothic One display type, Mountain Grey Lab house style.
 
 ## Demo
 
