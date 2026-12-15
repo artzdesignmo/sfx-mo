@@ -1,4 +1,4 @@
-# SFX Mo 🔊
+# SFX 🔊
 
 Procedural sound effects studio — every sound is synthesized live in your browser with the Web Audio API. No samples, no audio files, 100% code.
 
