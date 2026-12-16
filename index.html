@@ -69,7 +69,7 @@ footer a{color:inherit}
   </div>
   <footer>
     <span>artzdesignmo / sfx-mo — MIT</span>
-    <span><a href="https://openx-mo.vercel.app">openx-mo</a> · <a href="https://github.com/artzdesignmo/sfx-mo">GitHub</a></span>
+    <span><a href="https://openx-mo.vercel.app">Mountain Grey Lab</a> · <a href="https://github.com/artzdesignmo/sfx-mo">GitHub</a></span>
   </footer>
 </div>
 <script>
@@ -77,11 +77,13 @@ footer a{color:inherit}
 /* ================= i18n ================= */
 const STR={
  en:{title:"SFX",sub:"Procedural sound effects — synthesized live, no samples. Tweak, play, export WAV.",
-  play:"Play",random:"Surprise me",wav:"WAV",all:"All WAVs · Pro",proT:"Pro feature",proBody:"Batch export (all sounds at once) is an MGL Pro feature. Enter your Pro key once — it unlocks all Mo tools.",unlock:"Unlock",getKey:"Get a Pro key →",badKey:"That key is not valid",badFmt:"Invalid key format",checking:"Verifying…",needNet:"Verification needs a connection — check your network",hint:"Tip: every sound is 100% code — no audio files. WAV exports at 44.1kHz 16-bit."},
+  play:"Play",random:"Surprise me · Pro",wav:"WAV",all:"All WAVs · Pro",hint:"Tip: every sound is 100% code — no audio files. WAV exports at 44.1kHz 16-bit."},
  zh:{title:"SFX",sub:"程序化音效 — 即時合成，零採樣。扭參數、試聽、匯出 WAV。",
-  play:"播放",random:"隨機",wav:"WAV",all:"全部 WAV · Pro",proT:"Pro 功能",proBody:"批量匯出（一次過匯出全部音效）係 MGL Pro 功能。輸入一次 Pro key，全部 Mo 工具一齊解鎖。",unlock:"解鎖",getKey:"攞 Pro key →",badKey:"條 key 唔啱",badFmt:"Key 格式唔啱",checking:"驗證中…",needNet:"驗證要連線，請檢查網絡",hint:"提示：所有聲音都係 100% code 即時合成 — 無音檔。WAV 匯出 44.1kHz 16-bit。"}
+  play:"播放",random:"隨機 · Pro",wav:"WAV",all:"全部 WAV · Pro",hint:"提示：所有聲音都係 100% code 即時合成 — 無音檔。WAV 匯出 44.1kHz 16-bit。"}
 };
 let lang=localStorage.getItem("sfxmo-lang")||"en";
+const isPro=()=>!!(window.MGLPro&&MGLPro.isPro());
+const PRO_SFX=["keypress","impact","riser","zap"];
 function applyLang(){document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(STR[lang][k])el.textContent=STR[lang][k];});
  document.getElementById("langBtn").textContent=lang==="en"?"中":"EN";renderGrid();renderPanel();}
 document.getElementById("langBtn").onclick=()=>{lang=lang==="en"?"zh":"en";localStorage.setItem("sfxmo-lang",lang);applyLang();};
@@ -218,8 +220,10 @@ function P(){return params[SFX[cur].id];}
 function renderGrid(){const g=document.getElementById("grid");g.innerHTML="";
  SFX.forEach((s,i)=>{const b=document.createElement("button");
   b.className="cat"+(i===cur?" active":"");
-  b.innerHTML=`<span class="ic">${s.icon}</span><span class="nm">${lang==="en"?s.en:s.zh}</span>`;
-  b.onclick=()=>{cur=i;renderGrid();renderPanel();play();};
+   const locked=PRO_SFX.includes(s.id)&&!isPro();
+   b.innerHTML=`<span class="ic">${s.icon}</span><span class="nm">${lang==="en"?s.en:s.zh}</span>`+(locked?'<span style="display:block;font-size:9px;letter-spacing:.12em;opacity:.55;margin-top:2px">PRO</span>':'');
+   b.onclick=()=>{const go=()=>{cur=i;renderGrid();renderPanel();play();};
+    if(PRO_SFX.includes(s.id))MGLPro.needPro(go);else go();};
   g.appendChild(b);});}
 
 function renderPanel(){const s=SFX[cur];
@@ -269,10 +273,10 @@ function drawWave(){
  x.stroke();
 }
 document.getElementById("playBtn").onclick=play;
-document.getElementById("randBtn").onclick=()=>{
+document.getElementById("randBtn").onclick=()=>MGLPro.needPro(()=>{
  const s=SFX[cur];s.params.forEach(p=>P()[p[0]]=p[3]+Math.random()*(p[4]-p[3]));
- renderPanel();play();
-};
+  renderPanel();play();
+});
 document.getElementById("wavBtn").onclick=()=>{
  renderOffline(buf=>{
   const blob=encodeWAV(buf),a=document.createElement("a");
@@ -282,60 +286,8 @@ document.getElementById("wavBtn").onclick=()=>{
  });
 };
 
-/* ---------- MGL Pro gate + batch export ---------- */
-const PRO_API='https://openx-mo.vercel.app/api/pro/validate';
-const S2=k=>STR[lang][k]||k;
-const proFmt=k=>{const s=(k||'').trim();return /^OX1-[A-Z2-7]{8}-[A-Z2-7]{8}$/i.test(s)||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);};
-async function proValidate(k){
- const r=await fetch(PRO_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:(k||'').trim()})});
- const j=await r.json();return !!j.valid;
-}
-async function proGate(next){
- try{
-  if(localStorage.getItem('openx-pro-ok')==='1')return next();
-  const k=localStorage.getItem('openx-pro');
-  if(k&&proFmt(k)){
-   try{
-    if(await proValidate(k)){localStorage.setItem('openx-pro-ok','1');return next();}
-    localStorage.removeItem('openx-pro');
-   }catch(e){}
-  }
- }catch(e){}
- proModal(next);
-}
-function proModal(next){
- let m=document.getElementById('proModal');
- if(!m){
-  m=document.createElement('div');m.id='proModal';
-  m.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;padding:20px';
-  m.innerHTML=`<div style="background:#17171c;border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:22px;max-width:400px;width:92vw;position:relative;color:#f5f5f5">
-   <button id="proClose" style="position:absolute;top:8px;right:12px;border:none;background:none;font-size:22px;cursor:pointer;color:#f5f5f5">×</button>
-   <h3 style="margin:0 0 8px">${S2("proT")}</h3>
-   <p style="margin:0 0 12px;font-size:13px;line-height:1.55">${S2("proBody")}</p>
-   <input id="proKey" type="text" placeholder="Pro key" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:#0e0e12;color:#f5f5f5;font-family:inherit;font-size:14px">
-   <div id="proMsg" style="font-size:12px;min-height:16px;margin:8px 0;color:#ff5c7a"></div>
-   <button class="btn primary" id="proUnlock" style="width:100%">${S2("unlock")}</button>
-   <a href="https://buymeacoffee.com/whynotartmoney" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;font-size:13px;color:#f5f5f5">${S2("getKey")}</a>
-  </div>`;
-  document.body.appendChild(m);
-  m.addEventListener('click',e=>{if(e.target===m)m.style.display='none';});
-  document.getElementById('proClose').onclick=()=>{m.style.display='none';};
-  document.getElementById('proUnlock').onclick=async()=>{
-   const inp=document.getElementById('proKey'),msg=document.getElementById('proMsg');
-   const k=(inp.value||'').trim();
-   if(!proFmt(k)){msg.textContent=S2("badFmt");return;}
-   msg.style.color='#f5f5f5';msg.textContent=S2("checking");
-   try{
-    if(await proValidate(k)){
-     localStorage.setItem('openx-pro',k);localStorage.setItem('openx-pro-ok','1');
-     m.style.display='none';next&&next();
-    }else{msg.style.color='#ff5c7a';msg.textContent=S2("badKey");}
-   }catch(e){msg.style.color='#ff5c7a';msg.textContent=S2("needNet");}
-  };
- }
- m.style.display='flex';
-}
-document.getElementById("allBtn").onclick=()=>proGate(()=>{
+/* ---------- batch export (Pro) ---------- */
+document.getElementById("allBtn").onclick=()=>MGLPro.needPro(()=>{
  const orig=cur;let i=0;
  const step=()=>{
   if(i>=SFX.length){cur=orig;renderOffline(buf=>{lastBuf=buf;drawWave();});return;}
@@ -364,6 +316,131 @@ function encodeWAV(buf){
  return new Blob([ab],{type:"audio/wav"});
 }
 applyLang();
+document.addEventListener("DOMContentLoaded",()=>{
+ MGLPro.setFeatures(
+  ["Keypress, Impact, Riser & Zap sounds","Randomize (Surprise me)","Batch export — all WAVs at once"],
+  ["鍵盤、撞擊、上升、激光音效","隨機參數","批量匯出全部 WAV"]);
+ MGLPro.onChange(()=>renderGrid());
+ MGLPro.init();
+});
+</script>
+<!-- ===== MGL Pro (standard module, paste before </body>) ===== -->
+<style>
+#mglProOverlay{position:fixed;inset:0;background:rgba(20,22,26,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:18px}
+#mglProOverlay.open{display:flex}
+#mglProCard{background:var(--panel,#fff);color:var(--ink,#1c1e22);border:1px solid var(--line,#d8dbe0);border-radius:16px;max-width:420px;width:100%;padding:26px 24px;box-shadow:0 24px 60px rgba(0,0,0,.25);font-family:inherit;position:relative}
+#mglProCard h2{margin:0 0 6px;font-size:22px}
+#mglProCard .mgl-sub{margin:0 0 14px;opacity:.75;font-size:14px;line-height:1.5}
+#mglProCard ul{margin:0 0 16px;padding-left:18px;font-size:14px;line-height:1.65}
+#mglProCard .mgl-prices{display:flex;gap:8px;margin:0 0 14px}
+#mglProCard .mgl-price{flex:1;border:1px solid var(--line,#d8dbe0);border-radius:10px;padding:10px 6px;text-align:center;font-size:13px}
+#mglProCard .mgl-price b{display:block;font-size:16px}
+#mglProCard .mgl-buy{display:block;width:100%;padding:12px;border:0;border-radius:10px;background:var(--ink,#1c1e22);color:var(--panel,#fff);font-size:15px;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box}
+#mglProCard .mgl-keyrow{display:flex;gap:8px;margin-top:14px}
+#mglProCard input{flex:1;padding:10px;border:1px solid var(--line,#d8dbe0);border-radius:10px;font-size:14px;background:transparent;color:inherit;min-width:0}
+#mglProCard .mgl-unlock{padding:10px 16px;border:1px solid var(--line,#d8dbe0);border-radius:10px;background:transparent;color:inherit;cursor:pointer;font-size:14px}
+#mglProCard .mgl-msg{min-height:18px;font-size:13px;margin-top:8px;opacity:.8}
+#mglProCard .mgl-close{position:absolute;top:10px;right:14px;border:0;background:none;font-size:20px;cursor:pointer;color:inherit;opacity:.6}
+</style>
+<div id="mglProOverlay" role="dialog" aria-modal="true">
+  <div id="mglProCard">
+    <button class="mgl-close" id="mglProClose" aria-label="Close">×</button>
+    <h2>MGL Pro</h2>
+    <p class="mgl-sub" id="mglProSub"></p>
+    <ul id="mglProFeatures"></ul>
+    <div class="mgl-prices">
+      <div class="mgl-price"><b>US$9.99</b><span data-mgl="perMonth"></span></div>
+      <div class="mgl-price"><b>US$88</b><span data-mgl="perYear"></span></div>
+      <div class="mgl-price"><b>US$166</b><span data-mgl="lifetime"></span></div>
+    </div>
+    <a class="mgl-buy" id="mglProBuy" href="https://openx-mo.vercel.app/pricing.html" target="_blank" rel="noopener"></a>
+    <div class="mgl-keyrow">
+      <input id="mglProKey" type="text" autocomplete="off" spellcheck="false">
+      <button class="mgl-unlock" id="mglProUnlock"></button>
+    </div>
+    <div class="mgl-msg" id="mglProMsg"></div>
+  </div>
+</div>
+<script>
+window.MGLPro = (function () {
+  var VALIDATE = 'https://openx-mo.vercel.app/api/pro/validate';
+  var KEY = 'mgl-pro-key', TS = 'mgl-pro-validated-at';
+  var pro = false, listeners = [], features = { en: [], zh: [] };
+  var T = {
+    en: { sub: 'One key unlocks Pro in every Mountain Grey Lab tool. Enter the same key in each tool to unlock it there.',
+      perMonth: '/ month', perYear: '/ year', lifetime: 'lifetime', buy: 'Get MGL Pro',
+      keyPh: 'Paste your Pro key', unlock: 'Unlock', checking: 'Checking…',
+      ok: 'Unlocked. Thank you!', bad: 'That key did not validate. Check it and try again.',
+      offline: 'Could not reach the validation server. Try again when online.' },
+    zh: { sub: '一條 key 解鎖所有 Mountain Grey Lab 工具嘅 Pro。喺每個工具輸入同一條 key 即可解鎖。',
+      perMonth: '/ 月', perYear: '/ 年', lifetime: '終身', buy: '購買 MGL Pro',
+      keyPh: '貼上你嘅 Pro key', unlock: '解鎖', checking: '驗證中…',
+      ok: '已解鎖，多謝支持！', bad: '呢條 key 驗證唔到，檢查後再試。',
+      offline: '連唔到驗證伺服器，上線後再試。' }
+  };
+  function lang() {
+    try { var l = localStorage.getItem('openx-lang'); if (l === 'zh' || l === 'en') return l; } catch (e) {}
+    return (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+  }
+  function storedKey() {
+    try { return localStorage.getItem(KEY) || localStorage.getItem('openx-pro') || ''; } catch (e) { return ''; }
+  }
+  function setPro(v) {
+    if (pro !== v) { pro = v; listeners.forEach(function (f) { try { f(pro); } catch (e) {} }); }
+  }
+  function validate(key) {
+    return fetch(VALIDATE, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: key }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return !!(d && d.valid); });
+  }
+  function saveKey(k) {
+    try { localStorage.setItem(KEY, k); localStorage.setItem(TS, String(Date.now())); } catch (e) {}
+  }
+  function init() {
+    var k = storedKey(); if (!k) return;
+    var ts = 0; try { ts = +localStorage.getItem(TS) || 0; } catch (e) {}
+    if (Date.now() - ts < 24 * 3600 * 1000) { setPro(true); return; }
+    validate(k).then(function (ok) {
+      if (ok) { saveKey(k); setPro(true); }
+      else { try { localStorage.removeItem(KEY); localStorage.removeItem(TS); } catch (e) {} setPro(false); }
+    }).catch(function () { setPro(true); }); // offline grace for an existing key
+  }
+  function render() {
+    var t = T[lang()];
+    document.getElementById('mglProSub').textContent = t.sub;
+    document.querySelectorAll('[data-mgl]').forEach(function (el) { el.textContent = t[el.getAttribute('data-mgl')]; });
+    document.getElementById('mglProBuy').textContent = t.buy;
+    document.getElementById('mglProKey').placeholder = t.keyPh;
+    document.getElementById('mglProUnlock').textContent = t.unlock;
+    var ul = document.getElementById('mglProFeatures'); ul.innerHTML = '';
+    (features[lang()] || []).forEach(function (f) {
+      var li = document.createElement('li'); li.textContent = f; ul.appendChild(li);
+    });
+  }
+  function open() { render(); document.getElementById('mglProOverlay').classList.add('open'); }
+  function close() { document.getElementById('mglProOverlay').classList.remove('open'); }
+  document.getElementById('mglProClose').addEventListener('click', close);
+  document.getElementById('mglProOverlay').addEventListener('click', function (e) { if (e.target === this) close(); });
+  document.getElementById('mglProUnlock').addEventListener('click', function () {
+    var t = T[lang()], msg = document.getElementById('mglProMsg');
+    var k = document.getElementById('mglProKey').value.trim();
+    if (!k) return;
+    msg.textContent = t.checking;
+    validate(k).then(function (ok) {
+      if (ok) { saveKey(k); setPro(true); msg.textContent = t.ok; setTimeout(close, 700); }
+      else msg.textContent = t.bad;
+    }).catch(function () { msg.textContent = t.offline; });
+  });
+  return {
+    init: init,
+    isPro: function () { return pro; },
+    onChange: function (f) { listeners.push(f); },
+    setFeatures: function (en, zh) { features = { en: en || [], zh: zh || en || [] }; },
+    open: open,
+    needPro: function (fn) { if (pro) { if (fn) fn(); return true; } open(); return false; }
+  };
+})();
 </script>
 </body>
 </html>
